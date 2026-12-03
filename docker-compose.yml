@@ -1,0 +1,58 @@
+services:
+  haptx:
+    # HAPTX_ROS_DISTRO (humble or jazzy, default jazzy) picks the image and
+    # what `docker compose build` builds. Set it in .env or before the command.
+    image: gerardofj/haptx-linux:${HAPTX_ROS_DISTRO:-jazzy}
+    container_name: haptx
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ROS_DISTRO: ${HAPTX_ROS_DISTRO:-jazzy}
+
+    privileged: true
+    network_mode: host
+    stdin_open: true
+    tty: true
+    ipc: host
+
+    volumes:
+      - /dev/shm:/dev/shm
+      - /dev/bus/usb:/dev/bus/usb
+      - /run/udev:/run/udev:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${XAUTH_DIR:-/run/user/1000/gdm}:/root/.xauth:ro
+      - ./HaptXProject:/workspace
+      - ./scripts:/usr/local/bin/scripts
+      - ./ros2:/ros2_ws/src:ro
+
+    environment:
+      DISPLAY: ${DISPLAY:-:1}
+      XAUTHORITY: /root/.xauth/Xauthority
+      WINEPREFIX: /root/.wine
+      WINEDEBUG: ${WINEDEBUG:--all}
+      # ROS 2 (--ros): the same settings as the shell that starts the container,
+      # so its topics reach the host and the robot.
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      ROS_LOCALHOST_ONLY: ${ROS_LOCALHOST_ONLY:-0}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+      # The ROS 2 middleware: rmw_fastrtps_cpp (DDS) or rmw_zenoh_cpp (Zenoh).
+      # With Zenoh, start.sh starts a Zenoh router (HAPTX_ZENOH_ROUTER: 1, or auto
+      # when port 7447 is free), joined to HAPTX_ZENOH_CONNECT, e.g.
+      # ["tcp/192.168.1.20:7447"] (the robot's router).
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      HAPTX_ZENOH_ROUTER: ${HAPTX_ZENOH_ROUTER:-auto}
+      HAPTX_ZENOH_CONNECT: ${HAPTX_ZENOH_CONNECT:-[]}
+      # The bridge runs as this user, not root, so ROS 2 on the host can read its
+      # topics (see start_bridge in scripts/lib.sh). Your id: `id -u`.
+      HOST_UID: ${HOST_UID:-1000}
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    command: ["bash" ,"-c", "chmod +x /usr/local/bin/scripts/* && /usr/local/bin/scripts/start.sh ${START_ARGS:-}"]

@@ -1,0 +1,24 @@
+# ik_stream settings.
+#   start.sh --run ik_stream --run-config '-c /workspace/config/ik_stream.yaml'
+# Any key can also be given on the command line, which wins: --haptx.hand right
+
+haptx:
+  hand: both            # left | right | both
+
+ik:
+  method: alternate     # alternate | default
+  legacy_blend: true    # AlternateHandIk: blend in the legacy solver
+
+profile:                # whose hand the IK solves for
+  source: dashboard     # dashboard: the user made in the Dashboard
+                        # hand: the two measurements below, no Dashboard needed
+                        # size: the average hand for a glove size
+  hand_length_mm: 0     # tip of the middle finger to the wrist crease, e.g. 190
+  hand_breadth_mm: 0    # across the index and pinky knuckles, e.g. 85
+  size: medium          # small | medium | large | extra_large
+
+stream:
+  host: 127.0.0.1       # where the receiver runs (haptx_bridge)
+  port: 9871
+  rate: 90              # frames per second, per glove
+  table: true           # live table (false: the SDK log instead)
